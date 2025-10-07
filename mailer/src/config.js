@@ -2,6 +2,7 @@
 import uMailer from "uncanny-mailer";
 import dotenv from "dotenv";
 import path from "path";
+import fs from "fs";
 import { fileURLToPath } from 'url';
 
 dotenv.config();
@@ -55,38 +56,35 @@ export async function sendEmail({ to, subject, htmlPath, cssPath, attachmentsPat
 }
 
 /**
- * Send emails to a batch of recipients with delay
- * @param {string[]} recipients - Array of recipient emails
+ * Send emails to a batch of recipients (all recipients in one email)
+ * @param {string[]} recipients - Array of recipient emails for this batch
  * @param {Object} emailConfig - Email configuration
- * @param {number} delayMs - Delay between emails in milliseconds
+ * @returns {Object} Results object with success/failure info
  */
-export async function sendBatchEmails(recipients, emailConfig, delayMs = 1000) {
+export async function sendBatchEmails(recipients, emailConfig) {
     const results = {
         successful: [],
         failed: [],
         total: recipients.length
     };
 
-    console.log(`📮 Starting to send ${recipients.length} emails with ${delayMs}ms delay between each...`);
+    console.log(`📮 Sending batch email to ${recipients.length} recipients...`);
 
-    for (let i = 0; i < recipients.length; i++) {
-        const recipient = recipients[i];
+    try {
+        // Send to all recipients in the batch as a single email
+        await sendEmail({
+            ...emailConfig,
+            to: recipients // Pass the entire array to the 'to' field
+        });
         
-        try {
-            await sendEmail({
-                ...emailConfig,
-                to: recipient
-            });
-            results.successful.push(recipient);
-            
-            // Add delay between emails to avoid rate limiting
-            if (i < recipients.length - 1 && delayMs > 0) {
-                console.log(`⏳ Waiting ${delayMs}ms before sending next email...`);
-                await new Promise(resolve => setTimeout(resolve, delayMs));
-            }
-        } catch (error) {
-            results.failed.push({ email: recipient, error: error.message });
-        }
+        // If successful, all recipients are considered successful
+        results.successful = [...recipients];
+        console.log(`✅ Batch email sent successfully to ${recipients.length} recipients`);
+        
+    } catch (error) {
+        // If failed, all recipients are considered failed
+        results.failed = recipients.map(email => ({ email, error: error.message }));
+        console.error(`❌ Failed to send batch email: ${error.message}`);
     }
 
     console.log(`\n📊 Batch Summary:`);
@@ -117,15 +115,15 @@ export function validateEmailConfig(config) {
     }
 
     // Check if files exist
-    if (config.htmlPath && !require('fs').existsSync(config.htmlPath)) {
+    if (config.htmlPath && !fs.existsSync(config.htmlPath)) {
         throw new Error(`HTML template file not found: ${config.htmlPath}`);
     }
 
-    if (config.cssPath && !require('fs').existsSync(config.cssPath)) {
+    if (config.cssPath && !fs.existsSync(config.cssPath)) {
         throw new Error(`CSS file not found: ${config.cssPath}`);
     }
 
-    if (config.attachmentsPath && !require('fs').existsSync(config.attachmentsPath)) {
+    if (config.attachmentsPath && !fs.existsSync(config.attachmentsPath)) {
         throw new Error(`Attachments file not found: ${config.attachmentsPath}`);
     }
 

@@ -15,38 +15,84 @@ class EmailBatchLoader {
 
     /**
      * Load all emails from CSV file
+     * Supports two formats:
+     * 1. Single line with comma-separated emails: email1@test.com,email2@test.com
+     * 2. Standard CSV with header: 
+     *    email
+     *    email1@test.com
+     *    email2@test.com
      */
     async loadEmails() {
         if (this.isLoaded) return;
 
         try {
-            const fileStream = createReadStream(this.csvPath);
-            const rl = createInterface({
-                input: fileStream,
-                crlfDelay: Infinity
-            });
+            // Read the entire file content first to determine format
+            const fileContent = await fs.promises.readFile(this.csvPath, 'utf-8');
+            const lines = fileContent.split(/\r?\n/).map(line => line.trim()).filter(line => line);
 
-            let isFirstLine = true;
-            for await (const line of rl) {
-                // Skip header line
-                if (isFirstLine) {
-                    isFirstLine = false;
-                    continue;
-                }
+            if (lines.length === 0) {
+                throw new Error('CSV file is empty');
+            }
 
-                const trimmedLine = line.trim();
-                if (trimmedLine) {
-                    // Assuming email is in the first column
-                    const email = trimmedLine.split(',')[0].trim().replace(/"/g, '');
+            console.log(`📄 Analyzing CSV format...`);
+            
+            // Check if it's a single line with comma-separated emails
+            if (lines.length === 1 && lines[0].includes(',')) {
+                console.log(`📧 Detected single-line comma-separated format`);
+                // Single line of comma-separated emails
+                const emailCandidates = lines[0].split(',').map(email => email.trim().replace(/"/g, ''));
+                
+                for (const email of emailCandidates) {
                     if (this.isValidEmail(email)) {
                         this.emails.push(email);
+                    } else {
+                        console.log(`⚠️  Skipping invalid email: ${email}`);
+                    }
+                }
+            } else {
+                console.log(`📊 Detected standard CSV format`);
+                // Standard CSV format - check if first line is a header
+                let startIndex = 0;
+                const firstLine = lines[0].toLowerCase();
+                
+                // Skip header if it contains common header terms and doesn't look like an email
+                if ((firstLine.includes('email') || firstLine.includes('mail') || firstLine.includes('address')) 
+                    && !this.isValidEmail(lines[0])) {
+                    console.log(`📋 Skipping header line: ${lines[0]}`);
+                    startIndex = 1;
+                }
+
+                // Process each line
+                for (let i = startIndex; i < lines.length; i++) {
+                    const line = lines[i];
+                    if (line) {
+                        // Extract email from first column
+                        const email = line.split(',')[0].trim().replace(/"/g, '');
+                        if (this.isValidEmail(email)) {
+                            this.emails.push(email);
+                        } else {
+                            console.log(`⚠️  Skipping invalid email on line ${i + 1}: ${email}`);
+                        }
                     }
                 }
             }
 
+            // Remove duplicates
+            this.emails = [...new Set(this.emails)];
+            
             this.totalEmails = this.emails.length;
             this.isLoaded = true;
-            console.log(`✅ Loaded ${this.totalEmails} emails from CSV`);
+            console.log(`✅ Loaded ${this.totalEmails} unique emails from CSV`);
+            
+            if (this.totalEmails === 0) {
+                console.log(`❌ No valid emails found in the CSV file`);
+                console.log(`📝 Expected formats:`);
+                console.log(`   1. Single line: email1@test.com,email2@test.com`);
+                console.log(`   2. CSV format:`);
+                console.log(`      email`);
+                console.log(`      email1@test.com`);
+                console.log(`      email2@test.com`);
+            }
         } catch (error) {
             throw new Error(`Failed to load emails from CSV: ${error.message}`);
         }

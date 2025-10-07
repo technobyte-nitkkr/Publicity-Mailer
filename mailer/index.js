@@ -18,7 +18,7 @@ const __dirname = path.dirname(__filename);
 const EMAIL_CONFIG = {
     // 📧 EMAIL CONTENT SETTINGS
     subject: "Invitation to Excalibur '25 - Technical Excellence Awaits!",
-    from: '"Excalibur \'25 Organizing Committee" <your-email@gmail.com>', // Replace with your email
+    from: '"Excalibur \'25 Organizing Committee" <technobyte@nitkkr.ac.in>', // Replace with your email
     
     // 📁 FILE PATHS (relative to this file)
     htmlPath: path.resolve(__dirname, "Content/excalibur.html"),
@@ -26,13 +26,13 @@ const EMAIL_CONFIG = {
     attachmentsPath: path.resolve(__dirname, "Content/attachment_excalibur.json"),
     
     // 📊 CSV EMAIL LIST
-    csvPath: path.resolve(__dirname, "../RollSheet/emails.csv"), // Path to your CSV file with emails
+    csvPath: path.resolve(__dirname, "../RollSheets/sample.csv"), // Path to your CSV file with emails
 };
+console.log("Resolved CSV Path:", EMAIL_CONFIG.csvPath);
 
 const MAILING_SETTINGS = {
     // 📦 BATCH PROCESSING
-    batchSize: 10,          // Number of emails to send in each batch
-    delayBetweenEmails: 2000, // Delay in milliseconds between each email (2 seconds)
+    batchSize: 10,          // Number of recipients per batch (all receive the same email)
     delayBetweenBatches: 5000, // Delay in milliseconds between batches (5 seconds)
     
     // 🔄 EXECUTION CONTROL
@@ -108,11 +108,10 @@ async function main() {
             }
 
             if (!MAILING_SETTINGS.dryRun) {
-                // Send emails to the batch
+                // Send emails to the batch (all recipients in one email)
                 const results = await sendBatchEmails(
                     batch,
-                    EMAIL_CONFIG,
-                    MAILING_SETTINGS.delayBetweenEmails
+                    EMAIL_CONFIG
                 );
 
                 totalSent += results.successful.length;
@@ -120,8 +119,8 @@ async function main() {
 
                 if (MAILING_SETTINGS.showBatchSummary) {
                     console.log(`\n📊 Batch ${batchNumber} Summary:`);
-                    console.log(`✅ Sent: ${results.successful.length}`);
-                    console.log(`❌ Failed: ${results.failed.length}`);
+                    console.log(`✅ Sent to: ${results.successful.length} recipients`);
+                    console.log(`❌ Failed: ${results.failed.length} recipients`);
                     console.log(`📈 Batch Success Rate: ${Math.round((results.successful.length / batch.length) * 100)}%`);
                 }
 
@@ -131,7 +130,7 @@ async function main() {
                     await new Promise(resolve => setTimeout(resolve, MAILING_SETTINGS.delayBetweenBatches));
                 }
             } else {
-                console.log(`🧪 DRY RUN: Would send emails to:`);
+                console.log(`🧪 DRY RUN: Would send batch email to:`);
                 batch.forEach(email => console.log(`  - ${email}`));
                 totalSent += batch.length; // For dry run statistics
             }
@@ -179,8 +178,7 @@ function showConfiguration() {
     console.log(`CSS File: ${EMAIL_CONFIG.cssPath}`);
     console.log(`Attachments: ${EMAIL_CONFIG.attachmentsPath}`);
     console.log(`CSV File: ${EMAIL_CONFIG.csvPath}`);
-    console.log(`Batch Size: ${MAILING_SETTINGS.batchSize}`);
-    console.log(`Delay Between Emails: ${MAILING_SETTINGS.delayBetweenEmails}ms`);
+    console.log(`Batch Size: ${MAILING_SETTINGS.batchSize} recipients per batch`);
     console.log(`Delay Between Batches: ${MAILING_SETTINGS.delayBetweenBatches}ms`);
     console.log(`Max Batches: ${MAILING_SETTINGS.maxBatches === 0 ? 'Unlimited' : MAILING_SETTINGS.maxBatches}`);
     console.log(`Dry Run: ${MAILING_SETTINGS.dryRun ? 'Yes' : 'No'}`);
